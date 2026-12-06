@@ -1,8 +1,8 @@
 # Machine: mint
 
 ## Intent
-Second personal dev machine: a Linux Mint 22 laptop currently running the legacy
-Dotbot ("original") dotfiles. Target is the same deterministic flow as the
+Second personal dev machine: a Linux Mint 22 laptop, migrated from the legacy
+Dotbot ("original") dotfiles to chezmoi. Same deterministic flow as the
 chromebook: clone → install → `chezmoi apply` → `doctor.sh` passes, with no
 hand-editing of files in `$HOME`.
 
@@ -16,17 +16,15 @@ hand-editing of files in `$HOME`.
   supported, unlike the chromebook's arm64).
 
 ## Verified environment facts
-Last verified: **pending** — this machine was not reachable from the agent that
-wrote this file; confirm the rows below on the real hardware, then update the
-date. Values from the user: Mint 22, Ubuntu 24.04 base, amd64.
+Last verified: **2026-12-06** on branch `agent-harness` (post-migration).
 
-| Fact | Expected value | How to verify |
+| Fact | Value | How verified |
 |---|---|---|
 | OS | Linux Mint 22 (Ubuntu 24.04 base) | `cat /etc/os-release` |
 | Ubuntu codename | `noble` | `UBUNTU_CODENAME` in `/etc/os-release` |
-| Mint codename | `wilma` (may appear as `VERSION_CODENAME`) | `cat /etc/os-release` |
+| Mint codename | `wilma` (`VERSION_CODENAME`) | `cat /etc/os-release` |
 | Package arch | `amd64` | `dpkg --print-architecture` |
-| Homebrew | linuxbrew present | `/home/linuxbrew/.linuxbrew/bin/brew --version` |
+| Homebrew | linuxbrew at `/home/linuxbrew/.linuxbrew` | `brew --version` |
 | Login shell | `/bin/zsh` | `getent passwd` |
 
 ## Package strategy
@@ -48,9 +46,24 @@ date. Values from the user: Mint 22, Ubuntu 24.04 base, amd64.
 - **linuxbrew on amd64 Linux only:** supported here; the chromebook (arm64) has
   no Homebrew, which is why the brew module and client assets are gated on the
   `brew` data value rather than on OS alone.
-- **Existing Dotbot install:** migrate with `chezmoi apply` after removing the
-  old symlinks; keep the machine running until `doctor.sh` passes (rollback is
-  re-running the old `make install profile=ubuntu-coder`).
+- **Migrated from Dotbot (2026-12-06):** the old `meta/` Dotbot tree and the
+  `$HOME` symlinks it created (`~/.zshrc`, `~/.zsh_plugins.txt`,
+  `~/.dir_colours`, `~/.gitconfig`, `~/Brewfile`,
+  `~/.config/stevejudd-full.omp.json`) were removed before `chezmoi apply`, which
+  now owns those targets. Rollback is `git checkout main` + re-running the old
+  `install-profile` / `make install profile=ubuntu-coder`.
+- **Brewfile-ubuntu drift (fixed 2026-12-06):** current Homebrew rejects the
+  deprecated `homebrew/bundle` tap, refuses to load formulae from untrusted taps,
+  and no longer ships a bare `terraform` formula. `Brewfile-ubuntu` now drops
+  `homebrew/bundle`, adds `hashicorp/tap`, and uses
+  `brew "hashicorp/tap/terraform"`. The `jandedobbeleer/oh-my-posh`,
+  `derailed/k9s` and `hashicorp/tap` taps must be trusted once per machine
+  (`brew trust jandedobbeleer/oh-my-posh derailed/k9s hashicorp/tap`); trust lives
+  in `~/.homebrew/trust.json`, not the repo. The macOS `Brewfile` has the same
+  drift (`homebrew/bundle`, `homebrew/cask-fonts`, bare `terraform`) and should be
+  fixed when that machine is next configured.
+- **tmux clipboard:** `set -g set-clipboard on` was added to
+  `home/dot_tmux.conf` (OSC 52) so copy/paste works without X11/xsel.
 
 ## Manual steps after bootstrap (cannot be automated / require secrets)
 - `gh auth login` (git credential helper depends on it).
@@ -59,7 +72,8 @@ date. Values from the user: Mint 22, Ubuntu 24.04 base, amd64.
 
 ## Doctor checks
 `require_*` gates (non-zero exit on failure); `warn_*` is reported only.
-Promote `warn_*` to `require_*` once the optional stacks land and are verified.
+All checks are now `require_*` — the optional stacks (docker, gcloud) and the
+tmux clipboard setting are installed and verified.
 
 ```doctor
 require_os noble
@@ -82,14 +96,13 @@ require_file ~/.zshrc
 require_file ~/.dir_colours
 require_file ~/.zsh_plugins.txt
 require_file ~/.config/stevejudd-full.omp.json
-warn_file ~/.tmux.conf
-warn_tmux_clipboard ~/.tmux.conf
-warn_cmd gcloud
-warn_cmd docker
-warn_pkg docker-ce
+require_file ~/.tmux.conf
+require_tmux_clipboard ~/.tmux.conf
+require_cmd gcloud
+require_cmd docker
+require_pkg docker-ce
 ```
 
 ## Verification
-- `scripts/doctor.sh mint` must exit 0 **on the laptop** (cannot be run from the
-  chromebook; the render matrix in `scripts/render-matrix.sh` proves the mint
-  template path renders as intended).
+- `scripts/doctor.sh mint` exits 0 (25 passed, 0 failed, 0 warnings), verified
+  2026-12-06 on branch `agent-harness`.
