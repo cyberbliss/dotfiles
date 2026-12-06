@@ -11,6 +11,9 @@
 {{- $prompt := index $zsh "prompt" | default $defaultPrompt -}}
 {{- $features := index $zsh "features" | default $defaultFeatures -}}
 {{ includeTemplate "zsh-base" . }}
-{{ if eq $prompt "omp" }}{{ includeTemplate "zsh-prompt-omp" . }}{{ else }}{{ includeTemplate "zsh-prompt-basic" . }}{{ end }}
+{{/* Homebrew first: on Linuxbrew machines oh-my-posh (and antidote) live in the
+     brew prefix, so its PATH must be set before the prompt module checks for
+     oh-my-posh -- otherwise the prompt is silently skipped. */}}
 {{ if has "brew" $features }}{{ includeTemplate "zsh-mod-brew" . }}{{ end }}
+{{ if eq $prompt "omp" }}{{ includeTemplate "zsh-prompt-omp" . }}{{ else }}{{ includeTemplate "zsh-prompt-basic" . }}{{ end }}
 {{ range $f := $features }}{{ if ne $f "brew" }}{{ includeTemplate (printf "zsh-mod-%s" $f) . }}{{ end }}{{ end }}

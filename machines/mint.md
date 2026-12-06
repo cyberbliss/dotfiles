@@ -64,6 +64,12 @@ Last verified: **2026-12-06** on branch `agent-harness` (post-migration).
   fixed when that machine is next configured.
 - **tmux clipboard:** `set -g set-clipboard on` was added to
   `home/dot_tmux.conf` (OSC 52) so copy/paste works without X11/xsel.
+- **zsh module ordering (fixed 2026-12-06):** `home/dot_zshrc.tmpl` included the
+  prompt module *before* the `brew` module. On a Linuxbrew machine that made the
+  prompt module's `command -v oh-my-posh` run before `brew shellenv` put
+  linuxbrew on `PATH`, so the oh-my-posh prompt was silently skipped (plain zsh
+  prompt) while aliases and antidote plugins still loaded. Fixed by rendering
+  `zsh-mod-brew` before the prompt.
 
 ## Manual steps after bootstrap (cannot be automated / require secrets)
 - `gh auth login` (git credential helper depends on it).
